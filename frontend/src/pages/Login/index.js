@@ -1,155 +1,125 @@
 import React, { useState, useContext } from "react";
-import { Link as RouterLink } from "react-router-dom";
-
-import Button from "@material-ui/core/Button";
-import CssBaseline from "@material-ui/core/CssBaseline";
-import TextField from "@material-ui/core/TextField";
-import Link from "@material-ui/core/Link";
-import Grid from "@material-ui/core/Grid";
-import Box from "@material-ui/core/Box";
-import Typography from "@material-ui/core/Typography";
-import { makeStyles, useTheme } from "@material-ui/core/styles";
-import Container from "@material-ui/core/Container";
-
+import {
+  Button,
+  CssBaseline,
+  TextField,
+  Typography,
+  Container,
+  Box,
+  makeStyles,
+} from "@material-ui/core";
+import { AuthContext } from "../../context/Auth/AuthContext";
+import logo from "../../assets/logo.png"; // substitua por seu logo TZAP
 import { i18n } from "../../translate/i18n";
 
-import { AuthContext } from "../../context/Auth/AuthContext";
-import logo from "../../assets/logo.png";
-import logoWhite from "../../assets/logo-white.png";
-
-const Copyright = () => {
-    return (
-        <Typography variant="body2" color="primary" align="center">
-            {"Copyright "}
-            <Link color="primary" href="#">
-                PLW
-            </Link>{" "}
-            {new Date().getFullYear()}
-            {"."}
-        </Typography>
-    );
-};
-
 const useStyles = makeStyles((theme) => ({
-    root: {
-        width: "100vw",
-        height: "100vh",
-        background: "linear-gradient(to right, #C90003 , #C90003 , #000000)", //cor de fundo
-        //backgroundImage: "url(https://#)",
-        backgroundRepeat: "no-repeat",
-        backgroundSize: "100% 100%",
-        backgroundPosition: "center",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        textAlign: "center",
+  root: {
+    width: "100vw",
+    height: "100vh",
+    backgroundColor: "#ffffff",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  paper: {
+    backgroundColor: "#fff",
+    padding: "50px 40px",
+    borderRadius: "16px",
+    boxShadow: "0 4px 20px rgba(0, 0, 0, 0.08)",
+    textAlign: "center",
+    width: "100%",
+    maxWidth: "400px",
+  },
+  logo: {
+    width: "60%",
+    marginBottom: theme.spacing(4),
+  },
+  textField: {
+    marginTop: theme.spacing(2),
+  },
+  button: {
+    marginTop: theme.spacing(4),
+    backgroundColor: "#25D366",
+    color: "#fff",
+    fontWeight: "bold",
+    padding: "12px",
+    borderRadius: "10px",
+    textTransform: "none",
+    fontSize: "16px",
+    transition: "0.3s",
+    "&:hover": {
+      backgroundColor: "#1ebe5d",
+      transform: "scale(1.02)",
     },
-    paper: {
-        backgroundColor: theme.palette.login, //DARK MODE PLW DESIGN//
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        padding: "55px 30px",
-        borderRadius: "12.5px",
-    },
-    avatar: {
-        margin: theme.spacing(1),
-        backgroundColor: theme.palette.secondary.main,
-    },
-    form: {
-        width: "100%", // Fix IE 11 issue.
-        marginTop: theme.spacing(1),
-    },
-    submit: {
-        margin: theme.spacing(3, 0, 2),
-    },
-    powered: {
-        color: "white",
-    },
+  },
+  footer: {
+    marginTop: theme.spacing(3),
+    color: "#888",
+    fontSize: "0.8rem",
+  },
 }));
 
 const Login = () => {
-    const classes = useStyles();
-    const theme = useTheme();
+  const classes = useStyles();
+  const { handleLogin } = useContext(AuthContext);
 
-    const [user, setUser] = useState({ email: "", password: "" });
+  const [user, setUser] = useState({ email: "", password: "" });
 
-    const { handleLogin } = useContext(AuthContext);
+  const handleChange = (e) => {
+    setUser({ ...user, [e.target.name]: e.target.value });
+  };
 
-    const handleChangeInput = (e) => {
-        setUser({ ...user, [e.target.name]: e.target.value });
-    };
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    handleLogin(user);
+  };
 
-    const handlSubmit = (e) => {
-        e.preventDefault();
-        handleLogin(user);
-    };
-
-    return (
-        <div className={classes.root}>
-            <Container component="main" maxWidth="xs">
-                <CssBaseline />
-                <div className={classes.paper}>
-                    <div>
-                        <center>
-                            <img
-                                style={{ margin: "0 auto", width: "70%" }}
-                                src={theme.mode === "light" ? logo : logoWhite}
-                                alt="Logologin"
-                            />
-                        </center>
-                    </div>
-                    {/*<Typography component="h1" variant="h5">
-					{i18n.t("login.title")}
-				</Typography>*/}
-                    <form className={classes.form} noValidate onSubmit={handlSubmit}>
-                        <TextField
-                            variant="outlined"
-                            margin="normal"
-                            required
-                            fullWidth
-                            id="email"
-                            label={i18n.t("login.form.email")}
-                            name="email"
-                            value={user.email}
-                            onChange={handleChangeInput}
-                            autoComplete="email"
-                            autoFocus
-                        />
-                        <TextField
-                            variant="outlined"
-                            margin="normal"
-                            required
-                            fullWidth
-                            name="password"
-                            label={i18n.t("login.form.password")}
-                            type="password"
-                            id="password"
-                            value={user.password}
-                            onChange={handleChangeInput}
-                            autoComplete="current-password"
-                        />
-                        <Button type="submit" fullWidth variant="contained" color="primary" className={classes.submit}>
-                            {i18n.t("login.buttons.submit")}
-                        </Button>
-                        {/* <Grid container>
-						<Grid item>
-							<Link
-								href="#"
-								variant="body2"
-								component={RouterLink}
-								to="/signup"
-							>
-								{i18n.t("login.buttons.register")}
-							</Link>
-						</Grid>
-					  </Grid> */}
-                    </form>
-                </div>
-            </Container>
-        </div>
-    );
+  return (
+    <div className={classes.root}>
+      <Container component="main" maxWidth="xs">
+        <CssBaseline />
+        <Box className={classes.paper}>
+          <img src={logo} alt="TZAP" className={classes.logo} />
+          <Typography variant="h6" gutterBottom>
+            Bem-vindo ao sistema TZAP
+          </Typography>
+          <form onSubmit={handleSubmit}>
+            <TextField
+              fullWidth
+              variant="outlined"
+              label={i18n.t("login.form.email")}
+              name="email"
+              type="email"
+              value={user.email}
+              onChange={handleChange}
+              className={classes.textField}
+            />
+            <TextField
+              fullWidth
+              variant="outlined"
+              label={i18n.t("login.form.password")}
+              name="password"
+              type="password"
+              value={user.password}
+              onChange={handleChange}
+              className={classes.textField}
+            />
+            <Button
+              type="submit"
+              fullWidth
+              variant="contained"
+              className={classes.button}
+            >
+              {i18n.t("login.buttons.submit")}
+            </Button>
+          </form>
+          <Typography className={classes.footer}>
+            © {new Date().getFullYear()} TZAP by Thiago Romanini
+          </Typography>
+        </Box>
+      </Container>
+    </div>
+  );
 };
 
 export default Login;

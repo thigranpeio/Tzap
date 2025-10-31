@@ -1,7 +1,7 @@
 import axios from "axios";
 import Ticket from "../../models/Ticket";
 import QueueIntegrations from "../../models/QueueIntegrations";
-import { WASocket, delay, proto } from "baileys";
+import { WASocket, delay, proto } from "@whiskeysockets/baileys";
 import { getBodyMessage } from "../WbotServices/wbotMessageListener";
 import { logger } from "../../utils/logger";
 import { isNil } from "lodash";
@@ -38,7 +38,6 @@ const typebotListener = async ({
   } = typebot;
 
   const number = msg.key.remoteJid.replace(/\D/g, "");
-
   let body = getBodyMessage(msg);
 
   async function createSession(msg, typebot, number) {
@@ -68,10 +67,9 @@ const typebotListener = async ({
       };
 
       const request = await axios.request(config);
-
       return request.data;
     } catch (err) {
-      logger.info("Erro ao criar sessão do typebot: ", err);
+      logger.info(`Erro ao criar sessão do typebot: ${err}`);
       throw err;
     }
   }
@@ -79,6 +77,7 @@ const typebotListener = async ({
   let sessionId;
   let dataStart;
   let status = false;
+
   try {
     const dataLimite = new Date();
     dataLimite.setMinutes(dataLimite.getMinutes() - Number(typebotExpires));
@@ -109,30 +108,28 @@ const typebotListener = async ({
 
     if (!status) return;
 
-    //let body = getConversationMessage(msg);
-
     if (body !== typebotKeywordFinish && body !== typebotKeywordRestart) {
       let requestContinue;
       let messages;
       let input;
-      if (dataStart?.messages.length === 0 || dataStart === undefined) {
-        const reqData = JSON.stringify({
-          message: body
-        });
 
-        let config = {
-          method: "post" as "post",
-          maxBodyLength: Infinity,
-          url: `${url}/api/v1/sessions/${sessionId}/continueChat`,
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json"
-          },
-          data: reqData
-        };
-        requestContinue = await axios.request(config);
-        messages = requestContinue.data?.messages;
-        input = requestContinue.data?.input;
+      if (dataStart?.messages.length === 0 || dataStart === undefined) {
+        const reqData = JSON.stringify({ message: body });
+
+        const response = await axios.post(
+          `${url}/api/v1/sessions/${sessionId}/continueChat`,
+          reqData,
+          {
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json"
+            }
+          }
+        );
+
+        requestContinue = response;
+        messages = response.data?.messages;
+        input = response.data?.input;
       } else {
         messages = dataStart?.messages;
         input = dataStart?.input;
@@ -147,74 +144,47 @@ const typebotListener = async ({
           if (message.type === "text") {
             let formattedText = "";
             let linkPreview = false;
+
             for (const richText of message.content.richText) {
               for (const element of richText.children) {
-                let text = "";
+                let text = element.text || "";
 
-                if (element.text) {
-                  text = element.text;
-                }
                 if (element.type && element.children) {
                   for (const subelement of element.children) {
-                    let text = "";
-
-                    if (subelement.text) {
-                      text = subelement.text;
-                    }
+                    let subText = subelement.text || "";
 
                     if (subelement.type && subelement.children) {
                       for (const subelement2 of subelement.children) {
-                        let text = "";
+                        let subText2 = subelement2.text || "";
 
-                        if (subelement2.text) {
-                          text = subelement2.text;
-                        }
-
-                        if (subelement2.bold) {
-                          text = `*${text}*`;
-                        }
-                        if (subelement2.italic) {
-                          text = `_${text}_`;
-                        }
-                        if (subelement2.underline) {
-                          text = `~${text}~`;
-                        }
+                        if (subelement2.bold) subText2 = `*${subText2}*`;
+                        if (subelement2.italic) subText2 = `_${subText2}_`;
+                        if (subelement2.underline) subText2 = `~${subText2}~`;
                         if (subelement2.url) {
                           const linkText = subelement2.children[0].text;
-                          text = `[${linkText}](${subelement2.url})`;
+                          subText2 = `[${linkText}](${subelement2.url})`;
                           linkPreview = true;
                         }
-                        formattedText += text;
+                        subText += subText2;
                       }
                     }
-                    if (subelement.bold) {
-                      text = `*${text}*`;
-                    }
-                    if (subelement.italic) {
-                      text = `_${text}_`;
-                    }
-                    if (subelement.underline) {
-                      text = `~${text}~`;
-                    }
+
+                    if (subelement.bold) subText = `*${subText}*`;
+                    if (subelement.italic) subText = `_${subText}_`;
+                    if (subelement.underline) subText = `~${subText}~`;
                     if (subelement.url) {
                       const linkText = subelement.children[0].text;
-                      text = `[${linkText}](${subelement.url})`;
+                      subText = `[${linkText}](${subelement.url})`;
                       linkPreview = true;
                     }
-                    formattedText += text;
+
+                    text += subText;
                   }
                 }
 
-                if (element.bold) {
-                  text = `*${text}*`;
-                }
-                if (element.italic) {
-                  text = `_${text}_`;
-                }
-                if (element.underline) {
-                  text = `~${text}~`;
-                }
-
+                if (element.bold) text = `*${text}*`;
+                if (element.italic) text = `_${text}_`;
+                if (element.underline) text = `~${text}~`;
                 if (element.url) {
                   const linkText = element.children[0].text;
                   text = `[${linkText}](${element.url})`;
@@ -225,6 +195,7 @@ const typebotListener = async ({
               }
               formattedText += "\n";
             }
+
             formattedText = formattedText.replace("**", "").replace(/\n$/, "");
 
             if (formattedText === "Invalid message. Please, try again.") {
@@ -246,9 +217,9 @@ const typebotListener = async ({
                     useIntegration: false,
                     isBot: false
                   });
-
                   return;
                 }
+
                 if (
                   !isNil(jsonGatilho.queueId) &&
                   jsonGatilho.queueId > 0 &&
@@ -264,7 +235,6 @@ const typebotListener = async ({
                     ticketId: ticket.id,
                     companyId: ticket.companyId
                   });
-
                   return;
                 }
 
@@ -285,7 +255,6 @@ const typebotListener = async ({
                     ticketId: ticket.id,
                     companyId: ticket.companyId
                   });
-
                   return;
                 }
               } catch (err) {
@@ -294,17 +263,14 @@ const typebotListener = async ({
             }
 
             await wbot.presenceSubscribe(msg.key.remoteJid);
-            //await delay(2000)
             await wbot.sendPresenceUpdate("composing", msg.key.remoteJid);
             await delay(typebotDelayMessage);
             await wbot.sendPresenceUpdate("paused", msg.key.remoteJid);
-
             await wbot.sendMessage(msg.key.remoteJid, { text: formattedText });
           }
 
           if (message.type === "audio") {
             await wbot.presenceSubscribe(msg.key.remoteJid);
-            //await delay(2000)
             await wbot.sendPresenceUpdate("composing", msg.key.remoteJid);
             await delay(typebotDelayMessage);
             await wbot.sendPresenceUpdate("paused", msg.key.remoteJid);
@@ -318,25 +284,8 @@ const typebotListener = async ({
             await wbot.sendMessage(msg.key.remoteJid, media);
           }
 
-          // if (message.type === 'embed') {
-          //     await wbot.presenceSubscribe(msg.key.remoteJid)
-          //     //await delay(2000)
-          //     await wbot.sendPresenceUpdate('composing', msg.key.remoteJid)
-          //     await delay(typebotDelayMessage)
-          //     await wbot.sendPresenceUpdate('paused', msg.key.remoteJid)
-          //     const media = {
-
-          //         document: { url: message.content.url },
-          //         mimetype: 'application/pdf',
-          //         caption: ""
-
-          //     }
-          //     await wbot.sendMessage(msg.key.remoteJid, media);
-          // }
-
           if (message.type === "image") {
             await wbot.presenceSubscribe(msg.key.remoteJid);
-            //await delay(2000)
             await wbot.sendPresenceUpdate("composing", msg.key.remoteJid);
             await delay(typebotDelayMessage);
             await wbot.sendPresenceUpdate("paused", msg.key.remoteJid);
@@ -347,40 +296,24 @@ const typebotListener = async ({
             };
             await wbot.sendMessage(msg.key.remoteJid, media);
           }
-
-          // if (message.type === 'video' ) {
-          //     await wbot.presenceSubscribe(msg.key.remoteJid)
-          //     //await delay(2000)
-          //     await wbot.sendPresenceUpdate('composing', msg.key.remoteJid)
-          //     await delay(typebotDelayMessage)
-          //     await wbot.sendPresenceUpdate('paused', msg.key.remoteJid)
-          //     const media = {
-          //         video: {
-          //             url: message.content.url,
-          //         },
-
-          //     }
-          //     await wbot.sendMessage(msg.key.remoteJid, media);
-          // }
         }
-        if (input) {
-          if (input.type === "choice input") {
-            let formattedText = "";
-            const items = input.items;
-            for (const item of items) {
-              formattedText += `▶️ ${item.content}\n`;
-            }
-            formattedText = formattedText.replace(/\n$/, "");
-            await wbot.presenceSubscribe(msg.key.remoteJid);
-            //await delay(2000)
-            await wbot.sendPresenceUpdate("composing", msg.key.remoteJid);
-            await delay(typebotDelayMessage);
-            await wbot.sendPresenceUpdate("paused", msg.key.remoteJid);
-            await wbot.sendMessage(msg.key.remoteJid, { text: formattedText });
+
+        if (input && input.type === "choice input") {
+          let formattedText = "";
+          const items = input.items;
+          for (const item of items) {
+            formattedText += `▶️ ${item.content}\n`;
           }
+          formattedText = formattedText.replace(/\n$/, "");
+          await wbot.presenceSubscribe(msg.key.remoteJid);
+          await wbot.sendPresenceUpdate("composing", msg.key.remoteJid);
+          await delay(typebotDelayMessage);
+          await wbot.sendPresenceUpdate("paused", msg.key.remoteJid);
+          await wbot.sendMessage(msg.key.remoteJid, { text: formattedText });
         }
       }
     }
+
     if (body === typebotKeywordRestart) {
       await ticket.update({
         isBot: true,
@@ -388,9 +321,9 @@ const typebotListener = async ({
       });
 
       await ticket.reload();
-
       await wbot.sendMessage(`${number}@c.us`, { text: typebotRestartMessage });
     }
+
     if (body === typebotKeywordFinish) {
       await UpdateTicketService({
         ticketData: {
@@ -401,11 +334,10 @@ const typebotListener = async ({
         ticketId: ticket.id,
         companyId: ticket.companyId
       });
-
       return;
     }
   } catch (error) {
-    logger.info("Error on typebotListener: ", error);
+    logger.error("Error on typebotListener: " + error);
     await ticket.update({
       typebotSessionId: null
     });

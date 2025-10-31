@@ -14,6 +14,7 @@ import {
   Tab,
   Tabs,
   TextField,
+  Typography,
 } from "@material-ui/core";
 import ChatList from "./ChatList";
 import ChatMessages from "./ChatMessages";
@@ -26,6 +27,20 @@ import { has, isObject } from "lodash";
 import { AuthContext } from "../../context/Auth/AuthContext";
 import withWidth, { isWidthUp } from "@material-ui/core/withWidth";
 
+// Paleta de cores do WhatsApp para o tema moderno
+const whatsappColors = {
+  primary: "#075E54", // Verde Teal (cabeçalhos, ícones)
+  secondary: "#128C7E", // Verde Teal mais claro
+  background: "#ECE5DD", // Fundo claro para a área de chat (papel de parede)
+  messageBgOutgoing: "#DCF8C6", // Fundo de mensagem enviada
+  messageBgIncoming: "#FFFFFF", // Fundo de mensagem recebida
+  textPrimary: "#1F2937", // Texto principal escuro
+  textSecondary: "#6B7280", // Texto secundário (cinza)
+  border: "#BFBFBF", // Bordas e divisores
+  white: "#FFFFFF",
+  lightGreen: "#25D366", // Para botões de ação
+};
+
 const useStyles = makeStyles((theme) => ({
   mainContainer: {
     display: "flex",
@@ -33,26 +48,68 @@ const useStyles = makeStyles((theme) => ({
     position: "relative",
     flex: 1,
     padding: theme.spacing(2),
-    height: `calc(100% - 48px)`,
+    height: `calc(100vh - 64px)`, // Ajuste para ocupar a altura total da tela
     overflowY: "hidden",
-    border: "1px solid rgba(0, 0, 0, 0.12)",
+    backgroundColor: whatsappColors.background, // Fundo geral do chat
+    borderRadius: theme.spacing(1),
+    boxShadow: "0px 2px 10px rgba(0, 0, 0, 0.05)",
   },
   gridContainer: {
     flex: 1,
     height: "100%",
-    border: "1px solid rgba(0, 0, 0, 0.12)",
-    backgroundColor: theme.palette.dark,
+    backgroundColor: whatsappColors.white, // Fundo branco para o container interno
+    borderRadius: theme.spacing(1),
+    overflow: "hidden",
   },
   gridItem: {
     height: "100%",
+    borderRight: `1px solid ${whatsappColors.border}`, // Separador entre lista de chats e mensagens
+    [theme.breakpoints.down("sm")]: {
+      borderRight: "none",
+      borderBottom: `1px solid ${whatsappColors.border}`,
+    },
   },
   gridItemTab: {
-    height: "92%",
+    height: "calc(100% - 48px)", // Altura ajustada para Tabs
     width: "100%",
   },
   btnContainer: {
     textAlign: "right",
-    padding: 10,
+    padding: theme.spacing(1),
+    backgroundColor: whatsappColors.white, // Fundo do container do botão
+    borderBottom: `1px solid ${whatsappColors.border}`,
+  },
+  // Estilos para os botões
+  buttonPrimary: {
+    backgroundColor: whatsappColors.lightGreen,
+    color: whatsappColors.white,
+    "&:hover": {
+      backgroundColor: whatsappColors.primary,
+    },
+  },
+  dialogTitle: {
+    backgroundColor: whatsappColors.primary,
+    color: whatsappColors.white,
+    "& h2": {
+      color: whatsappColors.white,
+    },
+  },
+  dialogActions: {
+    padding: theme.spacing(2),
+    justifyContent: "flex-end",
+  },
+  textField: {
+    margin: theme.spacing(1, 0),
+  },
+  tabs: {
+    backgroundColor: whatsappColors.white,
+    borderBottom: `1px solid ${whatsappColors.border}`,
+  },
+  tab: {
+    color: whatsappColors.textPrimary,
+    "&.Mui-selected": {
+      color: whatsappColors.primary,
+    },
   },
 }));
 
@@ -63,6 +120,7 @@ export function ChatModal({
   handleClose,
   handleLoadNewChat,
 }) {
+  const classes = useStyles();
   const [users, setUsers] = useState([]);
   const [title, setTitle] = useState("");
 
@@ -104,31 +162,40 @@ export function ChatModal({
         handleLoadNewChat(data);
       }
       handleClose();
-    } catch (err) {}
-  };  
+    } catch (err) {
+      console.error("Erro ao salvar chat:", err);
+      alert("Ocorreu um erro ao salvar a conversa.");
+    }
+  };
 
   return (
     <Dialog
       open={open}
       onClose={handleClose}
-      aria-labelledby="alert-dialog-title"
-      aria-describedby="alert-dialog-description"
+      aria-labelledby="chat-dialog-title"
+      maxWidth="sm"
+      fullWidth
     >
-      <DialogTitle id="alert-dialog-title">Conversa</DialogTitle>
-      <DialogContent>
+      <DialogTitle id="chat-dialog-title" className={classes.dialogTitle}>
+        <Typography variant="h6" style={{ color: whatsappColors.white }}>
+          {type === "edit" ? "Editar Conversa" : "Nova Conversa"}
+        </Typography>
+      </DialogTitle>
+      <DialogContent dividers>
         <Grid spacing={2} container>
-          <Grid xs={12} style={{ padding: 18 }} item>
+          <Grid item xs={12}>
             <TextField
-              label="Título"
+              label="Título da Conversa"
               placeholder="Título"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               variant="outlined"
               size="small"
               fullWidth
+              className={classes.textField}
             />
           </Grid>
-          <Grid xs={12} item>
+          <Grid item xs={12}>
             <UsersFilter
               onFiltered={(users) => setUsers(users)}
               initialUsers={users}
@@ -136,11 +203,11 @@ export function ChatModal({
           </Grid>
         </Grid>
       </DialogContent>
-      <DialogActions>
+      <DialogActions className={classes.dialogActions}>
         <Button onClick={handleClose} color="primary">
           Fechar
         </Button>
-        <Button onClick={handleSave} color="primary" variant="contained">
+        <Button onClick={handleSave} className={classes.buttonPrimary} variant="contained">
           Salvar
         </Button>
       </DialogActions>
@@ -281,7 +348,9 @@ function Chat(props) {
       setMessagesPage(1);
       setCurrentChat(chat);
       setTab(1);
-    } catch (err) {}
+    } catch (err) {
+      console.error("Erro ao selecionar chat:", err);
+    }
   };
 
   const sendMessage = async (contentMessage) => {
@@ -290,14 +359,18 @@ function Chat(props) {
       await api.post(`/chats/${currentChat.id}/messages`, {
         message: contentMessage,
       });
-    } catch (err) {}
+    } catch (err) {
+      console.error("Erro ao enviar mensagem:", err);
+    }
     setLoading(false);
   };
 
   const deleteChat = async (chat) => {
     try {
       await api.delete(`/chats/${chat.id}`);
-    } catch (err) {}
+    } catch (err) {
+      console.error("Erro ao deletar chat:", err);
+    }
   };
 
   const findMessages = async (chatId) => {
@@ -309,12 +382,14 @@ function Chat(props) {
       setMessagesPage((prev) => prev + 1);
       setMessagesPageInfo(data);
       setMessages((prev) => [...data.records, ...prev]);
-    } catch (err) {}
+    } catch (err) {
+      console.error("Erro ao buscar mensagens:", err);
+    }
     setLoading(false);
   };
 
   const loadMoreMessages = async () => {
-    if (!loading) {
+    if (!loading && messagesPageInfo.hasMore) {
       findMessages(currentChat.id);
     }
   };
@@ -324,7 +399,7 @@ function Chat(props) {
       const { data } = await api.get("/chats");
       return data;
     } catch (err) {
-      console.log(err);
+      console.error("Erro ao buscar chats:", err);
     }
   };
 
@@ -332,34 +407,34 @@ function Chat(props) {
     return (
       <Grid className={classes.gridContainer} container>
         <Grid className={classes.gridItem} md={3} item>
-          
-            <div className={classes.btnContainer}>
-              <Button
-                onClick={() => {
-                  setDialogType("new");
-                  setShowDialog(true);
-                }}
-                color="primary"
-                variant="contained"
-              >
-                Nova
-              </Button>
-            </div>
-          
+          <div className={classes.btnContainer}>
+            <Button
+              onClick={() => {
+                setDialogType("new");
+                setShowDialog(true);
+              }}
+              className={classes.buttonPrimary}
+              variant="contained"
+            >
+              Nova Conversa
+            </Button>
+          </div>
           <ChatList
             chats={chats}
             pageInfo={chatsPageInfo}
             loading={loading}
             handleSelectChat={(chat) => selectChat(chat)}
             handleDeleteChat={(chat) => deleteChat(chat)}
-            handleEditChat={() => {
+            handleEditChat={(chat) => {
               setDialogType("edit");
+              setCurrentChat(chat); // Passa o chat para edição
               setShowDialog(true);
             }}
+            currentChat={currentChat} // Passa o chat selecionado para destacar na lista
           />
         </Grid>
         <Grid className={classes.gridItem} md={9} item>
-          {isObject(currentChat) && has(currentChat, "id") && (
+          {isObject(currentChat) && has(currentChat, "id") ? (
             <ChatMessages
               chat={currentChat}
               scrollToBottomRef={scrollToBottomRef}
@@ -369,6 +444,12 @@ function Chat(props) {
               handleSendMessage={sendMessage}
               handleLoadMore={loadMoreMessages}
             />
+          ) : (
+            <Paper square variant="outlined" className={classes.welcomeMsg}>
+              <Typography variant="h6" style={{ color: whatsappColors.textSecondary }}>
+                Selecione uma conversa para começar a interagir.
+              </Typography>
+            </Paper>
           )}
         </Grid>
       </Grid>
@@ -378,27 +459,31 @@ function Chat(props) {
   const renderTab = () => {
     return (
       <Grid className={classes.gridContainer} container>
-        <Grid md={12} item>
+        <Grid item xs={12}>
           <Tabs
             value={tab}
             indicatorColor="primary"
             textColor="primary"
             onChange={(e, v) => setTab(v)}
-            aria-label="disabled tabs example"
+            aria-label="abas de conversas e mensagens"
+            className={classes.tabs}
           >
-            <Tab label="Chats" />
-            <Tab label="Mensagens" />
+            <Tab label="Conversas" className={classes.tab} />
+            <Tab label="Mensagens" className={classes.tab} disabled={!isObject(currentChat) || !has(currentChat, "id")} />
           </Tabs>
         </Grid>
         {tab === 0 && (
-          <Grid className={classes.gridItemTab} md={12} item>
+          <Grid className={classes.gridItemTab} item xs={12}>
             <div className={classes.btnContainer}>
               <Button
-                onClick={() => setShowDialog(true)}
-                color="primary"
+                onClick={() => {
+                  setDialogType("new");
+                  setShowDialog(true);
+                }}
+                className={classes.buttonPrimary}
                 variant="contained"
               >
-                Novo
+                Nova Conversa
               </Button>
             </div>
             <ChatList
@@ -407,13 +492,20 @@ function Chat(props) {
               loading={loading}
               handleSelectChat={(chat) => selectChat(chat)}
               handleDeleteChat={(chat) => deleteChat(chat)}
+              handleEditChat={(chat) => {
+                setDialogType("edit");
+                setCurrentChat(chat);
+                setShowDialog(true);
+              }}
+              currentChat={currentChat}
             />
           </Grid>
         )}
         {tab === 1 && (
-          <Grid className={classes.gridItemTab} md={12} item>
-            {isObject(currentChat) && has(currentChat, "id") && (
+          <Grid className={classes.gridItemTab} item xs={12}>
+            {isObject(currentChat) && has(currentChat, "id") ? (
               <ChatMessages
+                chat={currentChat}
                 scrollToBottomRef={scrollToBottomRef}
                 pageInfo={messagesPageInfo}
                 messages={messages}
@@ -421,6 +513,12 @@ function Chat(props) {
                 handleSendMessage={sendMessage}
                 handleLoadMore={loadMoreMessages}
               />
+            ) : (
+              <Paper square variant="outlined" className={classes.welcomeMsg}>
+                <Typography variant="h6" style={{ color: whatsappColors.textSecondary }}>
+                  Selecione uma conversa na aba "Conversas" para ver as mensagens.
+                </Typography>
+              </Paper>
             )}
           </Grid>
         )}

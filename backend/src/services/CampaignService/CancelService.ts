@@ -1,26 +1,21 @@
-import { Op } from "sequelize";
 import Campaign from "../../models/Campaign";
-import CampaignShipping from "../../models/CampaignShipping";
-import { campaignQueue } from "../../queues";
+import queues from "../../queues";
 
 export async function CancelService(id: number) {
   const campaign = await Campaign.findByPk(id);
   await campaign.update({ status: "CANCELADA" });
 
-  const recordsToCancel = await CampaignShipping.findAll({
-    where: {
-      campaignId: campaign.id,
-      jobId: { [Op.not]: null },
-      deliveredAt: null
-    }
-  });
+  const campaignQueue = queues.find(q => q.name === "Campaign");
 
-  const promises = [];
-
-  for (let record of recordsToCancel) {
-    const job = await campaignQueue.getJob(+record.jobId);
-    promises.push(job.remove());
+  if (!campaignQueue) {
+    throw new Error("Fila 'Campaign' não encontrada em queues.");
   }
 
-  await Promise.all(promises);
+  // se houver cancelamento de job, adapte conforme sua lógica:
+  const jobs = await campaignQueue.bull.getRepeatableJobs();
+  for (const job of jobs) {
+    if (job.id === String(campaign.id)) {
+      await campaignQueue.bull.removeRepeatableByKey(job.key);
+    }
+  }
 }

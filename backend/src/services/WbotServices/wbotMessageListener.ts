@@ -15,7 +15,7 @@ import {
   WAMessageStubType,
   WAMessageUpdate,
   WASocket
-} from "baileys";
+} from "@whiskeysockets/baileys";
 import Contact from "../../models/Contact";
 import Ticket from "../../models/Ticket";
 import Message from "../../models/Message";
@@ -40,7 +40,15 @@ import VerifyCurrentSchedule from "../CompanyService/VerifyCurrentSchedule";
 import Campaign from "../../models/Campaign";
 import CampaignShipping from "../../models/CampaignShipping";
 import { Op } from "sequelize";
-import { campaignQueue, parseToMilliseconds, randomValue } from "../../queues";
+import queues from "../../queues";
+
+// localiza a fila de campanhas
+const campaignQueue = queues.find(q => q.name === "Campaign");
+
+// funções utilitárias locais (ou mova depois pra um helper)
+const parseToMilliseconds = (seconds: number) => seconds * 1000;
+const randomValue = (min: number, max: number) =>
+  Math.floor(Math.random() * (max - min + 1)) + min;
 import User from "../../models/User";
 import Setting from "../../models/Setting";
 import { cacheLayer } from "../../libs/cache";
@@ -462,7 +470,7 @@ const getContactMessage = async (msg: proto.IWebMessageInfo, wbot: Session) => {
 const downloadMedia = async (msg: proto.IWebMessageInfo) => {
   let buffer;
   try {
-    buffer = await downloadMediaMessage(msg, "buffer", {});
+    buffer = await downloadMediaMessage(msg as any, "buffer", {});
   } catch (err) {
     console.error("Erro ao baixar mídia:", err);
 
@@ -2359,12 +2367,12 @@ const handleMessage = async (
 
     if (whatsapp.queues.length == 1 && ticket.queue) {
       if (ticket.chatbot && !msg.key.fromMe) {
-        await handleChartbot(ticket, msg, wbot);
+        await handleChartbot(ticket, msg as any, wbot);
       }
     }
     if (whatsapp.queues.length > 1 && ticket.queue) {
       if (ticket.chatbot && !msg.key.fromMe) {
-        await handleChartbot(ticket, msg, wbot, dontReadTheFirstQuestion);
+        await handleChartbot(ticket, msg as any, wbot, dontReadTheFirstQuestion);
       }
     }
   } catch (err) {
@@ -2428,7 +2436,7 @@ const verifyRecentCampaign = async (
           confirmedAt: moment(),
           confirmation: true
         });
-        await campaignQueue.add(
+        await campaignQueue.bull.add(
           "DispatchCampaign",
           {
             campaignShippingId: campaignShipping.id,

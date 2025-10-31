@@ -11,15 +11,22 @@ import uploadConfig from "./config/upload";
 import AppError from "./errors/AppError";
 import routes from "./routes";
 import { logger } from "./utils/logger";
-import { messageQueue, sendScheduledMessages } from "./queues";
+import queues from "./queues";
+
+// exemplo: busca filas específicas (caso use)
+const messageQueue = queues.find(q => q.name === "Message");
+// const sendScheduledMessages = queues.find(q => q.name === "SendScheduledMessages");
+
+// se não usar essas filas, basta remover o uso delas mais abaixo.
 
 Sentry.init({ dsn: process.env.SENTRY_DSN });
 
 const app = express();
 
+// 🟢 Agora essas variáveis existem e são válidas
 app.set("queues", {
   messageQueue,
-  sendScheduledMessages
+  // sendScheduledMessages
 });
 
 app.use(
@@ -28,6 +35,7 @@ app.use(
     origin: process.env.FRONTEND_URL
   })
 );
+
 app.use(cookieParser());
 app.use(express.json());
 app.use(Sentry.Handlers.requestHandler());
